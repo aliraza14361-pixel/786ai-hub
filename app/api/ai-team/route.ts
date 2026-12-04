@@ -1,10 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 
+export const maxDuration = 60;
+
 interface WorkerResult {
   role: string;
   title: string;
   output: string;
+}
+
+interface ChatMessage {
+  role: "user" | "assistant";
+  text: string;
 }
 
 const COOKIE_NAME = "786ai_admin_session";
@@ -42,7 +49,11 @@ function verifySessionToken(token: string, secret: string) {
   }
 }
 
-async function callGemini(systemPrompt: string, userPrompt: string, apiKey: string): Promise<string> {
+async function callGeminiContents(
+  systemPrompt: string,
+  contents: Array<{ role: "user" | "model"; parts: Array<{ text: string }> }>,
+  apiKey: string
+): Promise<string> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
   const response = await fetch(url, {
@@ -53,7 +64,7 @@ async function callGemini(systemPrompt: string, userPrompt: string, apiKey: stri
     },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: `${ADMIN_PROFILE}\n\n${systemPrompt}` }] },
-      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+      contents,
       generationConfig: { temperature: 0.7, maxOutputTokens: 2048 },
     }),
   });
@@ -89,6 +100,31 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
+    const mode = body?.mode === "team" ? "team" : "chat";
+
+    if (mode === "chat") {
+      const rawMessages: ChatMessage[] = Array.isArray(body?.messages) ? body.messages : [];
+      const cleanMessages = rawMessages
+        .filter((m) => m && typeof m.text === "string" && m.text.trim().length > 0)
+        .slice(-16)
+        .map((m) => ({
+          role: (m.role === "assistant" ? "model" : "user") as "user" | "model",
+          parts: [{ text: m.text.trim() }],
+        }));
+
+      if (cleanMessages.length === 0) {
+        return NextResponse.json({ error: "Please write a message first." }, { status: 400 });
+      }
+
+      const reply = await callGeminiContents(
+        "You are 786AI Team Manager, reporting directly to the Admin/Boss. Reply in the same language the Boss uses (Roman Urdu, Urdu, or English). Be concise, practical, and mobile-first. You coordinate Researcher, Creator, and QA workers to help the Boss win clients, write code/copy, grow 786ai-hub.vercel.app, and earn online via Payoneer, Wise, or Easypaisa/JazzCash.",
+        cleanMessages,
+        apiKey
+      );
+
+      return NextResponse.json({ success: true, mode: "chat", reply });
+    }
+
     const task = typeof body?.task === "string" ? body.task.trim() : "";
     const niche = typeof body?.niche === "string" ? body.niche.trim() : "Global Digital Service";
 
@@ -96,21 +132,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Please enter a task for your 786AI team." }, { status: 400 });
     }
 
-    const researchOutput = await callGemini(
-      "You are 786AI Researcher working exclusively for the Admin/Boss. Research the target market, client pain points, and best mobile-friendly angles to win this task and promote 786 AI Hub where relevant.",
-      `Boss Task: ${task}\nNiche/Market: ${niche}`,
+    const researchOutput = await callGeminiContents(
+      "You are 786AI Researcher working exclusively for the Admin/Boss. Research the target market, client pain points, and best mobile-friendly angles to win this task.",
+      [{ role: "user", parts: [{ text: `Boss Task: ${task}\nNiche/Market: ${niche}` }] }],
       apiKey
     );
 
-    const creatorOutput = await callGemini(
-      "You are 786AI Creator working exclusively for the Admin/Boss. Produce the complete, ready-to-send deliverable (messages, copy, or mobile/Termux-friendly code) branded for the Admin and 786 AI Hub, with zero placeholders.",
-      `Boss Task: ${task}\nNiche: ${niche}\n\nResearcher Brief:\n${researchOutput}`,
+    const creatorOutput = await callGeminiContents(
+      "You are 786AI Creator working exclusively for the Admin/Boss. Produce the complete, ready-to-send deliverable branded for the Admin and 786 AI Hub, with zero placeholders.",
+      [{ role: "user", parts: [{ text: `Boss Task: ${task}\nNiche: ${niche}\n\nResearcher Brief:\n${researchOutput}` }] }],
       apiKey
     );
 
-    const qaOutput = await callGemini(
-      "You are 786AI QA & Mobile Workflow Manager reporting to the Admin/Boss. Check quality, give a 3-step Mobile Execution Checklist (what the Boss should tap/send on their phone right now), and suggest pricing (USD & PKR) with Payoneer/Wise/Easypaisa payout instructions.",
-      `Boss Task: ${task}\n\nCreator Deliverable:\n${creatorOutput}`,
+    const qaOutput = await callGeminiContents(
+      "You are 786AI QA & Mobile Workflow Manager reporting to the Admin/Boss. Check quality, give a 3-step Mobile Execution Checklist, and suggest pricing (USD & PKR) with Payoneer/Wise/Easypaisa payout instructions.",
+      [{ role: "user", parts: [{ text: `Boss Task: ${task}\n\nCreator Deliverable:\n${creatorOutput}` }] }],
       apiKey
     );
 
@@ -120,7 +156,7 @@ export async function POST(req: NextRequest) {
       { role: "qa", title: "3. 786AI QA & Mobile Workflow", output: qaOutput },
     ];
 
-    return NextResponse.json({ success: true, model: GEMINI_MODEL, workers });
+    return NextResponse.json({ success: true, mode: "team", model: GEMINI_MODEL, workers });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to run 786AI Team.";
     return NextResponse.json({ error: message }, { status: 500 });
