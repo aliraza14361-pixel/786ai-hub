@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import BossDashboard from "../../components/BossDashboard";
 
 const INITIAL_SUBMISSIONS = [
   { id: 1, name: "Kling Pro AI", category: "Video", url: "https://klingai.com", desc: "Cinematic HD video synthesis tool.", status: "Pending" },
@@ -363,6 +364,7 @@ export default function AdminPage() {
           </div>
         </div>
       </div>
+          <BossDashboard />
     </div>
   );
 }

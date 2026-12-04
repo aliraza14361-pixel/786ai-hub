@@ -68,18 +68,18 @@ export default function BossDashboard() {
   }
 
   return (
-    <section className="mx-auto max-w-4xl space-y-6 rounded-2xl border border-slate-800 bg-slate-950 p-6 text-slate-100 shadow-xl">
+    <section className="mt-8 space-y-6 rounded-2xl border border-slate-800 bg-slate-950 p-6 text-slate-100 shadow-xl">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-white">
-            786AI Boss Dashboard
+          <h2 className="text-xl font-bold tracking-tight text-white">
+            786AI Boss Workers Team
           </h2>
           <p className="text-sm text-slate-400">
-            Apne 3 AI Workers (Researcher, Creator, QA) ko ek click mein task assign karein.
+            Admin session se protected — apne 3 AI Workers ko task dein.
           </p>
         </div>
         <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">
-          Free Gemini API Mode ($0)
+          Admin Protected ($0)
         </span>
       </header>
 
@@ -108,7 +108,6 @@ export default function BossDashboard() {
             type="text"
             value={niche}
             onChange={(e) => setNiche(e.target.value)}
-            placeholder="e.g., Pakistani Real Estate, US E-commerce, Fiverr"
             className="w-full rounded-xl border border-slate-800 bg-slate-900 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
           />
         </div>
@@ -121,7 +120,7 @@ export default function BossDashboard() {
             rows={3}
             value={task}
             onChange={(e) => setTask(e.target.value)}
-            placeholder="Describe the exact deliverable you want your 786AI workers to produce..."
+            placeholder="Describe the exact deliverable..."
             className="w-full rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
           />
         </div>
